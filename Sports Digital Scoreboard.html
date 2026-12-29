@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sports Digital Scoreboard</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Chakra Petch (UI/labels) & JetBrains Mono (tabular digits) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@300;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Chakra Petch', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #e2e8f0;
+      background-color: #0b0e14;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-size: 16px 16px;
+      overflow-x: hidden;
+    }
+
+    /* Matte Obsidian Arena Scoreboard Cabinet */
+    .arena-cabinet {
+      position: relative;
+      background: #10151f;
+      border-radius: 14px;
+      border: 1px solid #263042;
+      overflow: hidden;
+    }
+
+    /* Thin horizontal rainbow accent strip anchored flush to the cabinet top */
+    .rainbow-strip {
+      height: 3px;
+      width: 100%;
+      border-radius: 0;
+      background: linear-gradient(90deg, #ff4d94 0%, #ff8a24 28%, #38bdf8 62%, #22c55e 100%);
+    }
+
+    /* Smooth horizontal scrolling for mobile */
+    .table-scroll-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+      overscroll-behavior-x: contain;
+    }
+
+    .scoreboard-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    /* Compact sticky left column for emojis & points */
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      width: 64px;
+      min-width: 64px;
+      max-width: 64px;
+      background: #0d121b;
+      border-right: 1px solid #263042;
+    }
+
+    .player-col {
+      min-width: 104px;
+    }
+
+    /* Matte color-themed player cells */
+    .led-header-cell {
+      background: var(--col-header-bg);
+      border-left: 1px solid var(--col-border);
+      border-bottom: 2px solid var(--col-border);
+    }
+
+    .led-cell {
+      background: var(--col-cell-bg);
+      border-left: 1px solid var(--col-border);
+      border-bottom: 1px solid var(--col-border);
+    }
+
+    .led-total-cell {
+      background: var(--col-total-bg);
+      border-left: 1px solid var(--col-border);
+      border-top: 2px solid var(--col-border);
+    }
+
+    /* Crisp matte top accent line for current leader (no heavy glow) */
+    .led-total-cell.is-leader {
+      box-shadow: inset 0 3px 0 var(--col-bright);
+    }
+
+    /* Seamless full-height integrated [ − ] [ count ] [ + ] controls */
+    .step-btn {
+      flex: 1;
+      align-self: stretch;
+      min-height: 58px;
+      padding: 0 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      font-weight: 300;
+      line-height: 1;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--col-soft);
+      opacity: 0.4;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+      transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .step-btn:hover:not(:disabled) {
+      opacity: 0.9;
+      background: var(--col-hover-bg);
+      color: var(--col-bright);
+    }
+
+    .step-btn:active:not(:disabled) {
+      opacity: 0.9;
+      background: var(--col-active-bg);
+      color: var(--col-bright);
+    }
+
+    .step-btn:disabled {
+      opacity: 0.16;
+      cursor: not-allowed;
+      color: var(--col-soft);
+    }
+
+    /* Bold tabular count number */
+    .led-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.4rem;
+      font-weight: 700;
+      min-width: 28px;
+      line-height: 1;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: var(--col-bright);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    /* Big matte tabular total number */
+    .led-total-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      color: var(--col-bright);
+    }
+
+    /* Strict column-themed inputs (no white/grey/black) */
+    .player-name-input {
+      color: var(--col-bright);
+      background: transparent;
+      border: 1px solid transparent;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .player-name-input::placeholder {
+      color: var(--col-placeholder);
+      opacity: 0.75;
+    }
+
+    .player-name-input:hover,
+    .player-name-input:focus {
+      background: var(--col-hover-bg);
+      border-color: var(--col-border-strong);
+      outline: none;
+    }
+
+    .champion-name-input {
+      color: var(--col-soft);
+      background: transparent;
+      border: 1px solid transparent;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .champion-name-input::placeholder {
+      color: var(--col-placeholder);
+      opacity: 0.6;
+    }
+
+    .champion-name-input:hover,
+    .champion-name-input:focus {
+      background: var(--col-hover-bg);
+      border-color: var(--col-border-strong);
+      outline: none;
+    }
+
+    /* Subtle column-themed remove button (Players 5+ only) */
+    .remove-player-btn {
+      color: var(--col-soft);
+      opacity: 0.55;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .remove-player-btn:hover,
+    .remove-player-btn:focus {
+      opacity: 1;
+      color: var(--col-bright);
+      background-color: var(--col-hover-bg);
+      outline: none;
+    }
+
+    /* Left column emoji & point inputs */
+    .mission-emoji-input {
+      background: transparent;
+      border: 1px solid transparent;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .mission-emoji-input:hover,
+    .mission-emoji-input:focus {
+      background: #171e2c;
+      border-color: #334155;
+      outline: none;
+    }
+
+    .mission-pts-input {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      background: #0b0e14;
+      border: 1px solid #263042;
+      color: #cbd5e1;
+      transition: border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .mission-pts-input:hover,
+    .mission-pts-input:focus {
+      border-color: #475569;
+      color: #f8fafc;
+      outline: none;
+    }
+
+    /* Bottom console buttons */
+    .console-btn {
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: #121824;
+      border: 1px solid #2a3446;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .console-btn:hover:not(:disabled) {
+      background: #1a2232;
+      border-color: #475569;
+    }
+
+    .console-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .console-btn-add {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .console-btn-add:hover:not(:disabled) {
+      border-color: rgba(56, 189, 248, 0.75);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .console-btn-reset {
+      color: #fb7185;
+      border-color: rgba(251, 113, 133, 0.4);
+    }
+
+    .console-btn-reset:hover:not(:disabled) {
+      border-color: rgba(251, 113, 133, 0.75);
+      background: rgba(251, 113, 133, 0.1);
+    }
+
+    /* Matte confirmation modal */
+    .arena-modal {
+      background: #10151f;
+      border: 1px solid #2d384c;
+      border-radius: 14px;
+    }
+
+    /* Prevent iOS/mobile auto-zoom */
+    @media (max-width: 640px) {
+      .player-name-input {
+        font-size: 16px;
+      }
+      .champion-name-input {
+        font-size: 12px;
+      }
+      .mission-emoji-input {
+        font-size: 1.4rem;
+      }
+      .mission-pts-input {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2.5 sm:p-6">
+
+  <!-- Main Container -->
+  <div class="w-full max-w-4xl space-y-3">
+
+    <!-- Scoreboard Card -->
+    <div class="arena-cabinet w-full">
+      <!-- Thin Horizontal Rainbow Accent Strip -->
+      <div class="rainbow-strip" aria-hidden="true"></div>
+      <div class="table-scroll-wrap w-full">
+        <table id="scoreboardTable" class="scoreboard-table">
+          <!-- Rendered by JavaScript -->
+        </table>
+      </div>
+    </div>
+
+    <!-- Bottom Console Bar -->
+    <div class="flex items-center justify-between gap-3 px-0.5">
+      <button
+        id="addPlayerBtn"
+        type="button"
+        class="console-btn console-btn-add px-4 sm:px-5 py-2.5 rounded-lg text-xs sm:text-sm inline-flex items-center gap-1.5"
+      >
+        <span class="text-base leading-none font-bold">+</span> Add Player
+      </button>
+
+      <button
+        id="openResetModalBtn"
+        type="button"
+        class="console-btn console-btn-reset px-4 sm:px-5 py-2.5 rounded-lg text-xs sm:text-sm"
+      >
+        Reset All
+      </button>
+    </div>
+
+  </div>
+
+  <!-- Matte Reset Confirmation Modal -->
+  <div
+    id="resetModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4"
+  >
+    <div class="arena-modal w-full max-w-xs p-6 text-center space-y-4">
+      <div class="space-y-1.5">
+        <h2 class="text-base font-bold uppercase tracking-wider text-rose-400">
+          Reset All Scores?
+        </h2>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          All mission counts will be cleared to 0. Player names, champion names, mission emojis, and point values will be kept.
+        </p>
+      </div>
+      <div class="flex items-center gap-2.5 pt-1">
+        <button
+          id="cancelResetBtn"
+          type="button"
+          class="console-btn flex-1 py-2.5 rounded-lg text-slate-300 text-xs"
+        >
+          Cancel
+        </button>
+        <button
+          id="confirmResetBtn"
+          type="button"
+          class="console-btn flex-1 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 border-rose-500 text-white text-xs"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sports_digital_scoreboard_v2';
+
+    // Strict per-column color themes (Pink, Orange, Blue, Green + cycling Violet, Teal, Amber)
+    const PLAYER_THEMES = [
+      {
+        name: 'pink',
+        bright: '#ff7eb3',
+        soft: '#ff4d94',
+        placeholder: 'rgba(255, 77, 148, 0.72)',
+        headerBg: 'rgba(255, 77, 148, 0.11)',
+        cellBg: 'rgba(255, 77, 148, 0.045)',
+        totalBg: 'rgba(255, 77, 148, 0.15)',
+        hoverBg: 'rgba(255, 77, 148, 0.15)',
+        activeBg: 'rgba(255, 77, 148, 0.24)',
+        border: 'rgba(255, 77, 148, 0.24)',
+        borderStrong: 'rgba(255, 126, 179, 0.55)',
+      },
+      {
+        name: 'orange',
+        bright: '#ffaa5c',
+        soft: '#ff8a24',
+        placeholder: 'rgba(255, 138, 36, 0.72)',
+        headerBg: 'rgba(255, 138, 36, 0.11)',
+        cellBg: 'rgba(255, 138, 36, 0.045)',
+        totalBg: 'rgba(255, 138, 36, 0.15)',
+        hoverBg: 'rgba(255, 138, 36, 0.15)',
+        activeBg: 'rgba(255, 138, 36, 0.24)',
+        border: 'rgba(255, 138, 36, 0.24)',
+        borderStrong: 'rgba(255, 170, 92, 0.55)',
+      },
+      {
+        name: 'blue',
+        bright: '#7dd3fc',
+        soft: '#38bdf8',
+        placeholder: 'rgba(56, 189, 248, 0.72)',
+        headerBg: 'rgba(56, 189, 248, 0.11)',
+        cellBg: 'rgba(56, 189, 248, 0.045)',
+        totalBg: 'rgba(56, 189, 248, 0.15)',
+        hoverBg: 'rgba(56, 189, 248, 0.15)',
+        activeBg: 'rgba(56, 189, 248, 0.24)',
+        border: 'rgba(56, 189, 248, 0.24)',
+        borderStrong: 'rgba(125, 211, 252, 0.55)',
+      },
+      {
+        name: 'green',
+        bright: '#4ade80',
+        soft: '#22c55e',
+        placeholder: 'rgba(34, 197, 94, 0.72)',
+        headerBg: 'rgba(34, 197, 94, 0.11)',
+        cellBg: 'rgba(34, 197, 94, 0.045)',
+        totalBg: 'rgba(34, 197, 94, 0.15)',
+        hoverBg: 'rgba(34, 197, 94, 0.15)',
+        activeBg: 'rgba(34, 197, 94, 0.24)',
+        border: 'rgba(34, 197, 94, 0.24)',
+        borderStrong: 'rgba(74, 222, 128, 0.55)',
+      },
+      {
+        name: 'violet',
+        bright: '#c4b5fd',
+        soft: '#a78bfa',
+        placeholder: 'rgba(167, 139, 250, 0.72)',
+        headerBg: 'rgba(167, 139, 250, 0.11)',
+        cellBg: 'rgba(167, 139, 250, 0.045)',
+        totalBg: 'rgba(167, 139, 250, 0.15)',
+        hoverBg: 'rgba(167, 139, 250, 0.15)',
+        activeBg: 'rgba(167, 139, 250, 0.24)',
+        border: 'rgba(167, 139, 250, 0.24)',
+        borderStrong: 'rgba(196, 181, 253, 0.55)',
+      },
+      {
+        name: 'teal',
+        bright: '#5eead4',
+        soft: '#2dd4bf',
+        placeholder: 'rgba(45, 212, 191, 0.72)',
+        headerBg: 'rgba(45, 212, 191, 0.11)',
+        cellBg: 'rgba(45, 212, 191, 0.045)',
+        totalBg: 'rgba(45, 212, 191, 0.15)',
+        hoverBg: 'rgba(45, 212, 191, 0.15)',
+        activeBg: 'rgba(45, 212, 191, 0.24)',
+        border: 'rgba(45, 212, 191, 0.24)',
+        borderStrong: 'rgba(94, 234, 212, 0.55)',
+      },
+      {
+        name: 'amber',
+        bright: '#fcd34d',
+        soft: '#fbbf24',
+        placeholder: 'rgba(251, 191, 36, 0.72)',
+        headerBg: 'rgba(251, 191, 36, 0.11)',
+        cellBg: 'rgba(251, 191, 36, 0.045)',
+        totalBg: 'rgba(251, 191, 36, 0.15)',
+        hoverBg: 'rgba(251, 191, 36, 0.15)',
+        activeBg: 'rgba(251, 191, 36, 0.24)',
+        border: 'rgba(251, 191, 36, 0.24)',
+        borderStrong: 'rgba(252, 211, 77, 0.55)',
+      },
+    ];
+
+    const DEFAULT_MISSIONS = [
+      { id: 'highFive',     label: '✋', pts: 1 },
+      { id: 'selfie',       label: '🤳', pts: 2 },
+      { id: 'getSomething', label: '🎁', pts: 3 },
+      { id: 'championWin',  label: '🏆', pts: 5 },
+    ];
+
+    function getTheme(index) {
+      return PLAYER_THEMES[index % PLAYER_THEMES.length];
+    }
+
+    function themeStyleVars(t) {
+      return [
+        `--col-bright: ${t.bright}`,
+        `--col-soft: ${t.soft}`,
+        `--col-placeholder: ${t.placeholder}`,
+        `--col-header-bg: ${t.headerBg}`,
+        `--col-cell-bg: ${t.cellBg}`,
+        `--col-total-bg: ${t.totalBg}`,
+        `--col-hover-bg: ${t.hoverBg}`,
+        `--col-active-bg: ${t.activeBg}`,
+        `--col-border: ${t.border}`,
+        `--col-border-strong: ${t.borderStrong}`,
+      ].join('; ') + ';';
+    }
+
+    function escapeAttr(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function createDefaultState() {
+      return {
+        players: ['Player 1', 'Player 2', 'Player 3', 'Player 4'],
+        champions: ['', '', '', ''],
+        missions: DEFAULT_MISSIONS.map((m) => ({ ...m })),
+        counts: DEFAULT_MISSIONS.map(() => [0, 0, 0, 0]),
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+
+        if (
+          !parsed ||
+          typeof parsed !== 'object' ||
+          !Array.isArray(parsed.players) ||
+          parsed.players.length < 4 ||
+          !Array.isArray(parsed.missions) ||
+          parsed.missions.length === 0 ||
+          !Array.isArray(parsed.counts) ||
+          parsed.counts.length !== parsed.missions.length
+        ) {
+          return createDefaultState();
+        }
+
+        const players = parsed.players.map((p, i) =>
+          typeof p === 'string' ? p : `Player ${i + 1}`
+        );
+
+        const champions = players.map((_, i) =>
+          Array.isArray(parsed.champions) && typeof parsed.champions[i] === 'string'
+            ? parsed.champions[i]
+            : ''
+        );
+
+        const missions = parsed.missions.map((m, i) => ({
+          id: m && typeof m.id === 'string' ? m.id : `m_${i}`,
+          label: m && typeof m.label === 'string' ? m.label : DEFAULT_MISSIONS[i % DEFAULT_MISSIONS.length].label,
+          pts: m && Number.isFinite(Number(m.pts)) ? Number(m.pts) : 1,
+        }));
+
+        const counts = missions.map((_, mIdx) => {
+          const row = Array.isArray(parsed.counts[mIdx]) ? parsed.counts[mIdx] : [];
+          return players.map((__, pIdx) => Math.max(0, Math.floor(Number(row[pIdx]) || 0)));
+        });
+
+        return { players, champions, missions, counts };
+      } catch (err) {
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        // Ignore storage quota or private mode errors
+      }
+    }
+
+    let state = loadState();
+
+    function computeTotals() {
+      const totals = state.players.map(() => 0);
+      state.missions.forEach((mission, mIdx) => {
+        const pts = Number(mission.pts) || 0;
+        state.players.forEach((_, pIdx) => {
+          const count = state.counts[mIdx][pIdx] || 0;
+          totals[pIdx] += count * pts;
+        });
+      });
+      return totals;
+    }
+
+    function updateTotalsOnly() {
+      const totals = computeTotals();
+      const maxScore = Math.max(...totals);
+      const hasLeader = maxScore > 0;
+
+      totals.forEach((total, pIdx) => {
+        const numEl = document.getElementById(`total-num-${pIdx}`);
+        const cellEl = document.getElementById(`total-cell-${pIdx}`);
+        if (numEl) numEl.textContent = String(total);
+        if (cellEl) {
+          cellEl.classList.toggle('is-leader', hasLeader && total === maxScore);
+        }
+      });
+    }
+
+    function addPlayer() {
+      const nextNum = state.players.length + 1;
+      state.players.push(`Player ${nextNum}`);
+      state.champions.push('');
+      state.counts.forEach((row) => row.push(0));
+      saveState();
+      render();
+    }
+
+    function removePlayer(playerIdx) {
+      if (playerIdx < 4 || state.players.length <= 4) return;
+      state.players.splice(playerIdx, 1);
+      state.champions.splice(playerIdx, 1);
+      state.counts.forEach((row) => row.splice(playerIdx, 1));
+      saveState();
+      render();
+    }
+
+    function updateCount(missionIdx, playerIdx, delta) {
+      if (!state.counts[missionIdx]) return;
+      const current = state.counts[missionIdx][playerIdx] || 0;
+      const next = current + delta;
+      if (next < 0) return;
+      state.counts[missionIdx][playerIdx] = next;
+      saveState();
+      render();
+    }
+
+    function updatePlayerName(playerIdx, value) {
+      state.players[playerIdx] = value;
+      saveState();
+    }
+
+    function updateChampionName(playerIdx, value) {
+      state.champions[playerIdx] = value;
+      saveState();
+    }
+
+    function updateMissionEmoji(missionIdx, value) {
+      state.missions[missionIdx].label = value;
+      saveState();
+    }
+
+    function updateMissionPoints(missionIdx, rawValue) {
+      const parsed = Number(rawValue);
+      state.missions[missionIdx].pts = Number.isFinite(parsed) ? parsed : 0;
+      saveState();
+      updateTotalsOnly();
+    }
+
+    function render() {
+      const table = document.getElementById('scoreboardTable');
+      if (!table) return;
+
+      const totals = computeTotals();
+      const maxScore = Math.max(...totals);
+      const hasLeader = maxScore > 0;
+
+      let html = `
+        <thead>
+          <tr>
+            <th class="sticky-col py-3 px-1 text-[10px] font-bold uppercase tracking-widest text-slate-400 text-center border-b-2 border-slate-700/80">
+              PTS
+            </th>
+      `;
+
+      state.players.forEach((name, pIdx) => {
+        const champion = state.champions[pIdx] || '';
+        const t = getTheme(pIdx);
+        const canRemove = pIdx >= 4;
+        html += `
+          <th
+            class="player-col led-header-cell relative py-3 px-2 text-center align-top"
+            style="${themeStyleVars(t)}"
+          >
+            ${canRemove ? `
+              <button
+                type="button"
+                onclick="removePlayer(${pIdx})"
+                title="Remove ${escapeAttr(name)}"
+                aria-label="Remove ${escapeAttr(name)}"
+                class="remove-player-btn absolute top-1.5 right-1.5 w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center leading-none"
+              >
+                ×
+              </button>
+            ` : ''}
+            <div class="flex flex-col items-center gap-0.5 pt-0.5">
+              <input
+                type="text"
+                value="${escapeAttr(name)}"
+                data-player-idx="${pIdx}"
+                placeholder="Player ${pIdx + 1}"
+                aria-label="Player ${pIdx + 1} name"
+                class="player-name-input w-full min-w-[78px] text-center text-sm sm:text-base rounded px-1.5 py-0.5"
+              />
+              <input
+                type="text"
+                value="${escapeAttr(champion)}"
+                data-player-idx="${pIdx}"
+                placeholder="Champion"
+                aria-label="Player ${pIdx + 1} champion name"
+                class="champion-name-input w-full min-w-[78px] text-center text-xs rounded px-1.5 py-0.5"
+              />
+            </div>
+          </th>
+        `;
+      });
+
+      html += `</tr></thead><tbody>`;
+
+      state.missions.forEach((mission, mIdx) => {
+        html += `
+          <tr>
+            <td class="sticky-col py-2 px-1 text-center align-middle border-b border-slate-800/90">
+              <div class="flex flex-col items-center justify-center gap-1">
+                <input
+                  type="text"
+                  value="${escapeAttr(mission.label)}"
+                  data-mission-idx="${mIdx}"
+                  aria-label="Mission ${mIdx + 1} emoji"
+                  placeholder="🎯"
+                  class="mission-name-input mission-emoji-input w-11 text-center text-2xl leading-none rounded py-0.5"
+                />
+                <input
+                  type="number"
+                  step="1"
+                  value="${escapeAttr(mission.pts)}"
+                  data-mission-idx="${mIdx}"
+                  aria-label="Points for mission ${mIdx + 1}"
+                  class="mission-pts-input w-11 text-center text-[11px] font-bold rounded px-0.5 py-0.5"
+                />
+              </div>
+            </td>
+        `;
+
+        state.players.forEach((_, pIdx) => {
+          const count = state.counts[mIdx][pIdx] || 0;
+          const t = getTheme(pIdx);
+          html += `
+            <td
+              class="player-col led-cell p-0 align-middle"
+              style="${themeStyleVars(t)}"
+            >
+              <div class="flex items-stretch justify-between w-full h-full min-h-[58px]">
+                <button
+                  type="button"
+                  onclick="updateCount(${mIdx}, ${pIdx}, -1)"
+                  ${count === 0 ? 'disabled' : ''}
+                  aria-label="Decrease ${escapeAttr(mission.label)} for ${escapeAttr(state.players[pIdx])}"
+                  class="step-btn"
+                >
+                  −
+                </button>
+                <span class="led-count flex items-center justify-center">
+                  ${count}
+                </span>
+                <button
+                  type="button"
+                  onclick="updateCount(${mIdx}, ${pIdx}, 1)"
+                  aria-label="Increase ${escapeAttr(mission.label)} for ${escapeAttr(state.players[pIdx])}"
+                  class="step-btn"
+                >
+                  +
+                </button>
+              </div>
+            </td>
+          `;
+        });
+
+        html += `</tr>`;
+      });
+
+      html += `
+        <tr>
+          <td class="sticky-col py-4 px-1 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-300 text-center border-t-2 border-slate-700/80">
+            TOT
+          </td>
+      `;
+
+      totals.forEach((total, pIdx) => {
+        const t = getTheme(pIdx);
+        const isLeader = hasLeader && total === maxScore;
+        html += `
+          <td
+            id="total-cell-${pIdx}"
+            class="player-col led-total-cell ${isLeader ? 'is-leader' : ''} py-3.5 sm:py-4 px-2 text-center align-middle"
+            style="${themeStyleVars(t)}"
+          >
+            <span id="total-num-${pIdx}" class="led-total-num">${total}</span>
+          </td>
+        `;
+      });
+
+      html += `</tr></tbody>`;
+      table.innerHTML = html;
+
+      // Bind inline input handlers
+      table.querySelectorAll('.player-name-input').forEach((input) => {
+        input.addEventListener('input', (e) => {
+          updatePlayerName(Number(e.target.dataset.playerIdx), e.target.value);
+        });
+      });
+
+      table.querySelectorAll('.champion-name-input').forEach((input) => {
+        input.addEventListener('input', (e) => {
+          updateChampionName(Number(e.target.dataset.playerIdx), e.target.value);
+        });
+      });
+
+      table.querySelectorAll('.mission-name-input').forEach((input) => {
+        input.addEventListener('input', (e) => {
+          updateMissionEmoji(Number(e.target.dataset.missionIdx), e.target.value);
+        });
+      });
+
+      table.querySelectorAll('.mission-pts-input').forEach((input) => {
+        input.addEventListener('input', (e) => {
+          updateMissionPoints(Number(e.target.dataset.missionIdx), e.target.value);
+        });
+      });
+    }
+
+    // Bottom console buttons & reset modal
+    document.getElementById('addPlayerBtn').addEventListener('click', addPlayer);
+
+    const resetModal = document.getElementById('resetModal');
+    document.getElementById('openResetModalBtn').addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+    });
+    document.getElementById('cancelResetBtn').addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+    });
+    resetModal.addEventListener('click', (e) => {
+      if (e.target === resetModal) resetModal.classList.add('hidden');
+    });
+    document.getElementById('confirmResetBtn').addEventListener('click', () => {
+      state.counts = state.missions.map(() => state.players.map(() => 0));
+      saveState();
+      render();
+      resetModal.classList.add('hidden');
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
